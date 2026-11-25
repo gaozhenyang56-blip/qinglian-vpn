@@ -65,3 +65,7 @@ Android 二次发行应使用维护者自己的签名，后续更新必须与已
 备份 `/etc/x-ui/x-ui.db` 和配置中的 `statePath`（SQLite backup API 一致性快照），以及 `/etc/x-ui/qinglian.json`、`/etc/x-ui/qinglian/`、自定义证书、程序及 systemd 服务。私钥和账号数据库只能私有保存。安装器是首次安装工具，不是覆盖升级器；出现异常不会删除已创建数据，也不会重置旧账号。证书续期后在确认文件权限和路径正确后重启 x-ui；私有 API 叶证书同样有有效期。
 
 本工具链的组件和本地夹具测试不等于每家云厂商或运营商现场已验证。部署完成请在自己的面板和真实客户端分别测试，尤其是 HY2 UDP 和 TUN。
+
+## Clash 订阅
+
+面板入站列表支持一键生成多节点订阅链接、本地二维码和 YAML，提供传统 Clash / Mihomo 配置及链接撤销。协议限制、HTTPS 配置和验证说明见 [Clash 订阅](../server/CLASH_SUBSCRIPTIONS.md)。

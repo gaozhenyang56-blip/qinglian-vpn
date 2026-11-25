@@ -38,7 +38,12 @@ jobs:
           printf '%s  %s\n' "$(cat qinglian/selfhost/go-sdk.sha256)" "$RUNNER_TEMP/go.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/go.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Install panel browser test dependency
+        run: python3 -m pip install --disable-pip-version-check playwright==1.62.0
       - name: Validate bootstrap and build actual pinned panel
+        env:
+          QINGLIAN_CLASH_UI_TEST: '1'
+          QINGLIAN_CHROME: /usr/bin/google-chrome
         run: |
           python3 -m unittest discover -s qinglian/ubuntu -p test_server_config.py -v
           python3 -m unittest discover -s qinglian/selfhost -p test_installer.py -v

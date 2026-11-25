@@ -23,7 +23,10 @@ def main():
   src=Path(temp)/'x-ui';subprocess.run(['git','clone','--depth','1','--branch','0.3.2','https://github.com/vaxilu/x-ui.git',str(src)],check=True)
   assert subprocess.check_output(['git','-C',str(src),'rev-parse','HEAD'],text=True).strip()==BASE
   subprocess.run(['python3',str(project/'server/xui032/apply.py'),str(src)],check=True)
-  subprocess.run(['go','test','-race','./web/controller','./web'],cwd=src,check=True)
+  test_env=os.environ.copy()
+  if os.environ.get('QINGLIAN_CLASH_UI_TEST')=='1':test_env['QINGLIAN_CLASH_RENDER']=str(Path(temp)/'clash-rendered.html')
+  subprocess.run(['go','test','-race','./web/controller','./web'],cwd=src,env=test_env,check=True)
+  if os.environ.get('QINGLIAN_CLASH_UI_TEST')=='1':subprocess.run(['python3',str(Path(__file__).with_name('test_clash_ui.py')),test_env['QINGLIAN_CLASH_RENDER'],str(src/'web/assets')],check=True)
   subprocess.run(['go','build','-trimpath','-o',str(a.output.resolve()/'x-ui'),'.'],cwd=src,check=True)
   with zipfile.ZipFile(fetch('xray.zip',a.cache)) as z:
    (a.output/'XRAY-LICENSE.txt').write_bytes(z.read('LICENSE'))
