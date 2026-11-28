@@ -78,6 +78,8 @@ jobs:
         env:
           QINGLIAN_TEST_LIB: ${{ github.workspace }}/dist/resources
         run: |
+          python -m unittest discover -s qinglian/windows -p test_browser_proxy.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s qinglian/windows -p test_browser_pac.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s qinglian/windows -p test_client.py -v
