@@ -46,6 +46,13 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
+      - name: Install pinned Go for PID-aware TUN
+        run: |
+          $archive = "$env:RUNNER_TEMP/go-sdk.zip"
+          Invoke-WebRequest https://go.dev/dl/go1.23.12.windows-amd64.zip -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '07c35866cdd864b81bb6f1cfbf25ac7f87ddc3a976ede1bf5112acbb12dfe6dc') { throw 'Go SDK hash mismatch' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/go-sdk"
+          "$env:RUNNER_TEMP/go-sdk/go/bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Install pinned GUI and packaging tools
         run: python -m pip install PySide6==6.8.3 pyinstaller==6.11.1
       - name: Build unconfigured installer and portable ZIP
@@ -53,10 +60,26 @@ jobs:
           python qinglian/scripts/embed_server.py --server qinglian/selfhost/bootstrap.example.json --output "$env:RUNNER_TEMP/assets"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python qinglian/windows/build.py --assets "$env:RUNNER_TEMP/assets" --output dist
+      - name: Real Windows socket owner, command line and reserved TUN PID routing
+        env:
+          QINGLIAN_BROWSER_NATIVE: '1'
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/browser-native" | Out-Null
+          Copy-Item dist/resources/wintun.dll "$env:RUNNER_TEMP/browser-native/wintun.dll"
+          Push-Location qinglian/windows/browser_tun
+          go test -c -o "$env:RUNNER_TEMP/browser-native/browser-test.exe" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          Push-Location "$env:RUNNER_TEMP/browser-native"
+          & ./browser-test.exe '-test.v' '-test.timeout=120s' '--proxy-pac-url=http://127.0.0.1:32100/11111111111111111111111111111111/browser.pac'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
       - name: Native protocols and GUI
         env:
           QINGLIAN_TEST_LIB: ${{ github.workspace }}/dist/resources
         run: |
+          python -m unittest discover -s qinglian/windows -p test_browser_pac.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s qinglian/windows -p test_client.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python qinglian/windows/test_native.py
