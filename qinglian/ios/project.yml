@@ -24,10 +24,15 @@ targets:
         excludes: [Info.plist, Entitlements.plist]
       - path: Shared
       - path: Resources
-        excludes: ['*.srs']
+        excludes: ['*.srs', ThirdPartyNotices]
+        buildPhase: resources
+      - path: Resources/ThirdPartyNotices
+        type: folder
         buildPhase: resources
     settings:
       base:
+        PRODUCT_NAME: Qinglian
+        PRODUCT_MODULE_NAME: Qinglian
         PRODUCT_BUNDLE_IDENTIFIER: com.gzy.qinglian.ios
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/Entitlements.plist
@@ -49,6 +54,8 @@ targets:
         buildPhase: resources
     settings:
       base:
+        PRODUCT_NAME: QinglianTunnel
+        PRODUCT_MODULE_NAME: QinglianTunnel
         PRODUCT_BUNDLE_IDENTIFIER: com.gzy.qinglian.ios.PacketTunnel
         INFOPLIST_FILE: PacketTunnel/Info.plist
         CODE_SIGN_ENTITLEMENTS: PacketTunnel/Entitlements.plist

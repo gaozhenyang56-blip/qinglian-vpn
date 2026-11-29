@@ -13,7 +13,7 @@ go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
 export PATH="$(go env GOPATH)/bin:$PATH"
 (cd Core && gomobile bind -target=ios,iossimulator -iosversion=17.0 -tags=with_gvisor,with_quic,with_low_memory -trimpath -ldflags='-s -w -checklinkname=0 -buildid=' -o ../Frameworks/Qcore.xcframework .)
 python3 Scripts/notices.py
-build/xcodegen generate --spec project.yml
+build/tooling/xcodegen/bin/xcodegen generate --spec project.yml
 xcodebuild -project Qinglian.xcodeproj -scheme Qinglian -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build > build/device.log 2>&1 || { tail -100 build/device.log; exit 1; }
 xcodebuild -project Qinglian.xcodeproj -scheme Qinglian -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build > build/simulator.log 2>&1 || { tail -100 build/simulator.log; exit 1; }
 python3 Scripts/package.py

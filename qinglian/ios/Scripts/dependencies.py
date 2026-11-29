@@ -13,5 +13,7 @@ for name,url,sha in items:
  if name.endswith('.zip'):
   with zipfile.ZipFile(target) as z:
    matches=[n for n in z.namelist() if n.endswith('/bin/xcodegen')];assert len(matches)==1
-   output=root/'build/xcodegen';output.write_bytes(z.read(matches[0]));output.chmod(0o755)
+   destination=root/'build/tooling';z.extractall(destination)
+   output=destination/matches[0];output.chmod(0o755)
+   assert (destination/'xcodegen/share/xcodegen/SettingPresets/base.yml').is_file()
 print('Fixed XcodeGen and China rule sets verified')
