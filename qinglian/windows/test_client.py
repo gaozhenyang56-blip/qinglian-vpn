@@ -30,7 +30,7 @@ class ClientTests(unittest.TestCase):
         c=client.Connection.__new__(client.Connection);c.connected=True;c.browser_direct=True
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'ChatGPT.exe';path.write_bytes(b'fixture')
-            with self.assertRaisesRegex(RuntimeError,'开始菜单'):c.launch_chatgpt(path)
+            with self.assertRaisesRegex(RuntimeError,'TUN 浏览器直连启动'):c.launch_chatgpt(path)
 
     def test_tun_profiles_cannot_add_remote_bypass_destinations(self):
         api=client.Api.__new__(client.Api); api.config={'url':'https://203.0.113.1/api/v1/profile'}; api.tun_required=True
