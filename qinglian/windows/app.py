@@ -10,6 +10,11 @@ if __name__=='__main__' and len(sys.argv)==5 and sys.argv[1]=='--tun-helper':
     import tun
     tun.helper(sys.argv[2],int(sys.argv[3]),sys.argv[4]); raise SystemExit(0)
 
+if __name__=='__main__' and len(sys.argv)==3 and sys.argv[1]=='--launch-self-test':
+    import test_app_launch
+    test_app_launch.activation_fixture()
+    Path(sys.argv[2]).write_text('verified',encoding='ascii');raise SystemExit(0)
+
 if __name__=='__main__' and len(sys.argv)==3 and sys.argv[1]=='--browser-self-test':
     import test_browser_proxy
     test_browser_proxy.windows_self_test(sys.argv[2]);raise SystemExit(0)
@@ -30,7 +35,7 @@ import fluent
 import updater
 QCheckBox=fluent.CheckBox
 
-VERSION='1.0.0-preview9'
+VERSION='1.0.0-preview10'
 class Bridge(QObject):
     event=Signal(str,object)
     finished=Signal(object,object)
@@ -142,7 +147,7 @@ class Window(QMainWindow):
         card(self.pages[4],label('侧边浏览器直连','section'),self.browser_direct,label('仅 TUN 模式生效，勾选后重新连接，并使用本页的直连启动按钮。自动识别本 Windows 用户已安装的 OpenAI Codex/ChatGPT Chromium 网络服务 PID，不按固定 PID 或所有同名程序放行。浏览器原生 PAC 将 ChatGPT/OpenAI 域名固定代理，普通网页直连；TUN 只放行使用本次 PAC 启动的对应网络服务 PID，未匹配进程继续代理。浏览器 QUIC 将回退 TCP。'),label('连接期间暂时关闭当前用户的系统代理/PAC，由 TUN 接管；断开或崩溃后恢复原设置。请完全退出 Codex 后使用下方“为 TUN 浏览器直连启动”，为该实例应用本地 PAC。保留 ECH、TLS 校验和沙箱，关闭 QUIC 以使用 TCP 路由。进程识别与 PAC 仅在本机处理，不上传网页地址。'),self.browser_status,button('恢复全部代理',self.restore_browser_proxy))
         self.chat_result=label('请先连接轻连'); self.chat_path=QLineEdit(self.settings.get('chatPath','')); self.chat_path.setReadOnly(True)
         card(self.pages[4],label('ChatGPT 连接路径','section'),label('先用兼容通道连接。HY2 下 OpenAI 和静态资源域名沿用兼容通道策略；可分别检查 HTTPS 响应，HTTP 403 不表示登录成功。'),button('检查 ChatGPT HTTPS',lambda:self.task(self.conn.probe,self.chat_result.setText)),self.chat_result,button('打开 ChatGPT 网页',self.open_chat_web))
-        card(self.pages[4],label('显式代理启动桌面程序','section'),label('先完整退出正在运行的 ChatGPT，再选择其 exe。启动只为该进程添加代理及 WebView2 参数，不修改全局环境、不关闭 TLS 或沙箱。不同安装形式可能忽略参数，可用网页版验证。'),self.chat_path,button('选择 ChatGPT.exe',self.choose_chat),button('为 TUN 浏览器直连启动',lambda:self.task(lambda:self.conn.launch_browser_direct(self.chat_path.text()),lambda _:self.message.setText('已请求启动；请确认旧 Codex 已完全退出，新启动窗口的网页连接将按 PID 判断'))),button('带代理启动',lambda:self.task(lambda:self.conn.launch_chatgpt(self.chat_path.text()),lambda _:self.message.setText('已启动，请在 ChatGPT 中确认联网'))))
+        card(self.pages[4],label('显式代理启动桌面程序','section'),label('先完整退出 Codex/ChatGPT，再选择其 exe。商店版自动使用当前注册版本启动。TUN 直连启动传递本地 PAC；带代理启动使用显式代理参数。不修改全局环境、TLS 或沙箱。'),self.chat_path,button('选择 ChatGPT.exe',self.choose_chat),button('为 TUN 浏览器直连启动',lambda:self.task(lambda:self.conn.launch_browser_direct(self.chat_path.text()),lambda _:self.message.setText('已请求启动；请确认旧 Codex 已完全退出，新启动窗口的网页连接将按 PID 判断'))),button('带代理启动',lambda:self.task(lambda:self.conn.launch_chatgpt(self.chat_path.text()),lambda _:self.message.setText('已启动，请在 ChatGPT 中确认联网'))))
     def build_about(self):
         self.background=QCheckBox('关闭窗口后驻留托盘，保持连接'); self.background.setChecked(self.settings.get('background',True)); self.background.setEnabled(QSystemTrayIcon.isSystemTrayAvailable())
         self.background.toggled.connect(self.store)

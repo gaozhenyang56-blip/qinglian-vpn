@@ -12,9 +12,9 @@ import win_platform as platform
 class ClientTests(unittest.TestCase):
     def test_browser_direct_launcher_is_child_only_and_preserves_tls_and_sandbox(self):
         c=client.Connection.__new__(client.Connection);c.connected=True;c.tun_requested=True;c.browser_direct=True;c.browser_pac=MagicMock(url="http://127.0.0.1:32100/fixture/browser.pac")
-        with tempfile.TemporaryDirectory() as d,patch.object(client.subprocess,'Popen') as launch:
+        with tempfile.TemporaryDirectory() as d,patch('app_launch.start',return_value={'method':'registered','pid':123}) as launch:
             path=Path(d)/'ChatGPT.exe';path.write_bytes(b'fixture');c.launch_browser_direct(path)
-            args=launch.call_args.args[0];env=launch.call_args.kwargs['env']
+            args=launch.call_args.args[1];env=launch.call_args.args[2]
             self.assertIn('--proxy-pac-url=http://127.0.0.1:32100/fixture/browser.pac',args);self.assertNotIn('--disable-features=EncryptedClientHello',args)
             self.assertNotIn('--no-sandbox',args);self.assertNotIn('--ignore-certificate-errors',args)
             self.assertFalse(any(k.lower() in ('https_proxy','all_proxy') for k in env))

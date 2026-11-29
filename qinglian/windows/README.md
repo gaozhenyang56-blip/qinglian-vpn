@@ -15,3 +15,9 @@
 PID 和聚合计数仅本机显示；PAC 不记录或上传请求。网页直连数据不会计入 VPN 服务器流量。主要由 OpenAI Codex（AI）依维护者需求开发。
 
 引擎 `browser_tun/` 使用 Go 1.23.12、`GOOS=windows GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0`、`-trimpath -buildvcs=false -ldflags="-s -w -buildid="` 构建，并按 `browser_pins.py` 的固定 SHA256 校验后提权运行。底层 tun2socks v2.6.0、Wintun 0.14.1 及既有核心锁定；不开放任意命令、目的路由或远程 PAC 输入。
+
+## Windows preview10：商店版直连启动修复
+
+WindowsApps 中的 Codex/ChatGPT 不再直接运行受保护目录内的 EXE，而通过当前用户已注册应用的 IApplicationActivationManager 启动；保存路径里的旧版本号不影响查找当前安装版本。向注册应用传递相同的 PAC 和禁用 QUIC 参数，不修改 WindowsApps 权限，不提权启动浏览器。普通 EXE 则临时清除 PyInstaller 的 DLL 搜索目录后创建进程。请完全退出旧 Codex，再点击直连启动。
+
+启动失败显示 B-PATH / B-PACKAGE / B-METADATA / B-ACCESS / B-ELEVATION / B-ACTIVATE / B-START 与必要的数值错误码；不输出原始路径、配置或异常正文。注册应用激活与含空格参数传递通过一次性 Windows MSIX 夹具验证；不等于用户当前 Codex 安装和网络现场验收。安装测试夹具仅允许 GitHub Windows CI，在退出时清理，产品运行不会安装测试应用或证书。

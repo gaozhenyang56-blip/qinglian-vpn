@@ -12,7 +12,7 @@ import urllib.request
 import zipfile
 
 HERE=Path(__file__).resolve().parent; PROJECT=HERE.parent
-VERSION='1.0.0-preview9'
+VERSION='1.0.0-preview10'
 PINS={
  'tun2socks.zip':('https://github.com/xjasonlyu/tun2socks/releases/download/v2.6.0/tun2socks-windows-amd64.zip','1429e2e3b1ea09052da2c65e5005538b5730d63da37e304f4ad6fd2698a66695'),
  'wintun.zip':('https://www.wintun.net/builds/wintun-0.14.1.zip','07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51'),
@@ -86,6 +86,7 @@ def main():
     for file in HERE.glob('*.py'): shutil.copy2(file,src/file.name)
     shutil.copytree(HERE/'browser_tun',src/'browser_tun',dirs_exist_ok=True)
     shutil.copy2(HERE/'installer.iss',src/'installer.iss')
+    shutil.copy2(HERE/'launch_fixture.ps1',src/'launch_fixture.ps1')
     for name in ('README.md','RELEASE_NOTES.md'): shutil.copy2(HERE/name,resources/name)
     shutil.copy2(PROJECT/'ubuntu/runtime.py',src/'shared_runtime.py'); shutil.copy2(PROJECT/'app/src/main/java/com/gzy/qinglian/NodeConfig.java',src/'NodeConfig.java'); shutil.copy2(PROJECT/'server/NodeConfigCli.java',src/'NodeConfigCli.java')
     shutil.copy2(PROJECT/'ubuntu/server_config.py',src/'server_config.py')

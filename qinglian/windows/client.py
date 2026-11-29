@@ -192,18 +192,19 @@ class Connection(common.Connection):
         self.browser_direct=False
     def launch_browser_direct(self,path):
         if not self.connected or not getattr(self,'tun_requested',False) or not getattr(self,'browser_direct',False):raise RuntimeError('请先开启浏览器直连并连接 TUN')
+        from app_launch import start,LaunchError
+        if not str(path).strip():raise LaunchError('B-PATH')
         path=Path(path)
-        if not path.is_file() or path.suffix.lower()!='.exe':raise RuntimeError('请选择 Codex/ChatGPT 的可执行文件')
         env={k:v for k,v in os.environ.items() if k.lower() not in ('http_proxy','https_proxy','all_proxy','no_proxy','webview2_additional_browser_arguments')}
         # PAC separates browser URL policy before TLS/ECH; TUN identifies only
         # network services launched with this exact per-GUI loopback PAC.
-        subprocess.Popen([str(path),'--proxy-pac-url='+self.browser_pac.url,'--disable-quic'],env=env,creationflags=platform.NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        return start(path,['--proxy-pac-url='+self.browser_pac.url,'--disable-quic'],env)
     def launch_chatgpt(self,path):
         if not self.connected: raise RuntimeError('请先连接轻连')
         path=Path(path)
         if not path.is_file() or path.suffix.lower()!='.exe': raise RuntimeError('请选择 ChatGPT 的可执行文件')
         if getattr(self,'browser_direct',False):
-            raise RuntimeError('浏览器直连时请从开始菜单正常启动 Codex/ChatGPT；若此前带代理启动过，请完全退出后重新打开')
+            raise RuntimeError('浏览器直连时请完全退出 Codex/ChatGPT，再使用“为 TUN 浏览器直连启动”')
         env=os.environ.copy()
         for key in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY'): env[key]='http://127.0.0.1:10809'
         env['ALL_PROXY']=env['all_proxy']='socks5h://127.0.0.1:10808'
