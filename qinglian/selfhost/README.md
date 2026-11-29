@@ -69,3 +69,15 @@ Android 二次发行应使用维护者自己的签名，后续更新必须与已
 ## Clash 订阅
 
 面板入站列表支持一键生成多节点订阅链接、本地二维码和 YAML，提供传统 Clash / Mihomo 配置及链接撤销。协议限制、HTTPS 配置和验证说明见 [Clash 订阅](../server/CLASH_SUBSCRIPTIONS.md)。
+
+
+## iOS 客户端补充
+
+iOS 17+ 原生工程位于 `qinglian/ios`。可以导入面板同一份 `qinglian-server.json`，也能使用上述内置脚本生成的私有资产目录：
+
+```sh
+python3 qinglian/ios/Scripts/embedded.py /secure/assets
+bash qinglian/ios/Scripts/build.sh
+```
+
+构建要求 macOS/Xcode、Python3 和 Go1.26.0。`Resources/embedded.json` 保持 Git 忽略；公开 CI 不包含真实接入码。生成的是包含 Packet Tunnel 扩展的待证书重签 IPA，需要同团队、支持 `packet-tunnel-provider` 的主应用和扩展两份描述文件。原 Android/桌面签名不能用于 iOS。完整步骤见 [证书签名教程](../ios/SIGNING.md)。
