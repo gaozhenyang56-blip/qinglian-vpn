@@ -7,16 +7,16 @@ import Qcore
 final class TunnelHost: NSObject, QcoreHostProtocol {
     weak var provider: NEPacketTunnelProvider?
     private let lock = NSLock()
-    private let monitor = NWPathMonitor()
-    private var current: NWPath?
+    private let monitor = Network.NWPathMonitor()
+    private var current: Network.NWPath?
     init(_ provider: NEPacketTunnelProvider) {
         self.provider = provider; super.init()
         monitor.pathUpdateHandler = { [weak self] path in guard let self = self else { return }; self.lock.lock(); self.current = path; self.lock.unlock() }
         monitor.start(queue: DispatchQueue(label: "qinglian.path"))
     }
     func close() { monitor.cancel() }
-    private func snapshot() -> NWPath? { lock.lock(); defer { lock.unlock() }; return current }
-    private func selected() -> NWInterface? { let p = snapshot(); return p?.availableInterfaces.first(where: { p?.usesInterfaceType($0.type) == true && $0.type != .loopback }) }
+    private func snapshot() -> Network.NWPath? { lock.lock(); defer { lock.unlock() }; return current }
+    private func selected() -> Network.NWInterface? { let p = snapshot(); return p?.availableInterfaces.first(where: { p?.usesInterfaceType($0.type) == true && $0.type != Network.NWInterface.InterfaceType.loopback }) }
     func interfaceName() -> String { selected()?.name ?? "" }
     func interfaceIndex() -> Int32 { Int32(selected()?.index ?? 0) }
     func interfaceExpensive() -> Bool { snapshot()?.isExpensive ?? false }
