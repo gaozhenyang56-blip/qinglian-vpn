@@ -2,7 +2,10 @@ module qinglian.local/ioscore
 
 go 1.26.0
 
-require github.com/sagernet/sing-box v1.14.6
+require (
+	github.com/sagernet/gomobile v0.1.13
+	github.com/sagernet/sing-box v1.14.6
+)
 
 require (
 	filippo.io/age v1.3.1 // indirect
