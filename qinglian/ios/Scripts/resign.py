@@ -31,6 +31,10 @@ def main():
     path=Path(i.filename)
     if path.is_absolute() or '..' in path.parts or (i.external_attr>>16)&0o170000==0o120000:raise ValueError('不支持包含越界路径或符号链接的IPA')
    z.extractall(root)
+   # zipfile does not restore executable modes; iOS bundle binaries need them.
+   for info in z.infolist():
+    mode=(info.external_attr >> 16) & 0o777
+    if mode:os.chmod(root/info.filename,mode)
   app=root/'Payload/Qinglian.app';ext=app/'PlugIns/QinglianTunnel.appex'
   for folder,identifier,prov,ent in [(app,bundle,a.app_profile,appent),(ext,extension,a.tunnel_profile,extent)]:
    info=folder/'Info.plist';value=plistlib.loads(info.read_bytes());value['CFBundleIdentifier']=identifier;info.write_bytes(plistlib.dumps(value))
