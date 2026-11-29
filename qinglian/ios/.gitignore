@@ -8,3 +8,4 @@ Qinglian.xcodeproj/
 *.mobileprovision
 __pycache__/
 *.pyc
+Resources/ThirdPartyNotices/

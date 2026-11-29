@@ -21,10 +21,14 @@ enum NodeConfig {
         default: throw ClientError(code: "I-PROFILE")
         }
         let security = node["tls"] as? String ?? "none"
+        if proto == "shadowsocks" {
+            guard (node["net"] as? String ?? "tcp") == "tcp", (node["type"] as? String ?? "none") == "none", ["none", ""].contains(security) else { throw ClientError(code: "I-TRANSPORT") }
+            return out
+        }
         guard ["", "none", "tls"].contains(security) else { throw ClientError(code: "I-TLS") }
         if security == "tls" || proto == "hysteria2" {
             var tls: JSON = ["enabled":true, "server_name":node["sni"] as? String ?? host, "insecure":false]
-            if let ca = node["caPem"] as? String { guard ca.utf8.count <= 32768, !ca.contains("PRIVATE KEY"), !TrustDelegate.certificates(ca).isEmpty else { throw ClientError(code: "I-TLS") }; tls["certificate"] = ca }
+            if let ca = node["caPem"] as? String, !ca.isEmpty { guard ca.utf8.count <= 32768, !ca.contains("PRIVATE KEY"), !TrustDelegate.certificates(ca).isEmpty else { throw ClientError(code: "I-TLS") }; tls["certificate"] = ca }
             out["tls"] = tls
         }
         let net = node["net"] as? String ?? "tcp"

@@ -18,6 +18,7 @@ with zipfile.ZipFile(package) as z:
  assert any(n.endswith('/geoip-cn.srs') for n in z.namelist())
  assert not any(n.endswith(('.p12','.mobileprovision')) for n in z.namelist())
 (out/'SHA256SUMS.txt').write_text(hashlib.file_digest(package.open('rb'),'sha256').hexdigest()+'  '+package.name+'\n')
+subprocess.run(['git','archive','--format=zip','-o',str(out/'Qinglian-iOS-preview1-source.zip'),'HEAD','qinglian/ios'],cwd=root.parents[1],check=True)
 for name in ['README.md','SIGNING.md']:
  if (root/name).exists():shutil.copy2(root/name,out/name)
 print(json.dumps({'unsignedResignIPA':True,'deviceArm64AndEmbeddedVPNEExtension':True,'certificateRequiredToInstall':True,'size':package.stat().st_size}))

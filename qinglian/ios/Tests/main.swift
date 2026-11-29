@@ -10,12 +10,12 @@ let common: JSON = ["add":"192.0.2.1","port":443,"id":"00000000-0000-4000-8000-0
 var index = 0
 for proto in ["vmess","vless","trojan","shadowsocks","hysteria2"] {
     var node = common; node["protocol"] = proto
-    if proto == "hysteria2" { node["net"] = "tcp" }
+    if proto == "hysteria2" { node["net"] = "tcp" }; if proto == "shadowsocks" { node["net"] = "tcp"; node["tls"] = "none" }
     for rule in [false,true] {
         let config = try NodeConfig.build(["ready":true,"node":node],accelerated:false,rule:rule,resources:resources)
         let value = try JSONSerialization.jsonObject(with:Data(config.utf8)) as! JSON
         let first = (value["outbounds"] as! [JSON])[0]
-        precondition((first["tls"] as? JSON)?["insecure"] as? Bool == false)
+        if proto != "shadowsocks" { precondition((first["tls"] as? JSON)?["insecure"] as? Bool == false) }
         let rules = (value["route"] as! JSON)["rules"] as! [JSON]
         precondition(rules.first?["inbound"] as? [String] == ["probe"])
         try config.write(to:output.appendingPathComponent("config-\(index).json"),atomically:true,encoding:.utf8); index += 1
