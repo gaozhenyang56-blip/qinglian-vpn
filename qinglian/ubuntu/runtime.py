@@ -382,6 +382,9 @@ class Connection:
         self.cancel.clear(); self.tun=tun
         self.thread=threading.Thread(target=self.run,args=(accelerated,performance,rule,tun),daemon=True); self.thread.start()
     def disconnect(self): self.cancel.set()
+    def verify_connection(self, accelerated):
+        self.notify('state','正在验证代理链路…')
+        self.api.verify_proxy(self.cancel,cold_hy2=accelerated)
     def run(self, accelerated, performance, rule, tun):
         phase='profile'
         try:
@@ -429,9 +432,8 @@ class Connection:
                         if helper.stdout.readline().strip()!='READY': raise RuntimeError('TUN 接管失败')
                         break
                 else: raise RuntimeError('TUN 授权超时')
-            self.notify('state','正在验证代理链路…')
             phase='verify'
-            self.api.verify_proxy(self.cancel,cold_hy2=accelerated)
+            self.verify_connection(accelerated)
             # Also replace stale GNOME proxies in TUN mode: traffic to a dead local
             # Clash port cannot be rescued by an IP tunnel. Restore the old values on exit.
             phase='proxy'

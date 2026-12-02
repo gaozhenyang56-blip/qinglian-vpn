@@ -35,7 +35,7 @@ import fluent
 import updater
 QCheckBox=fluent.CheckBox
 
-VERSION='1.0.0-preview10'
+VERSION='1.0.0-preview11'
 class Bridge(QObject):
     event=Signal(str,object)
     finished=Signal(object,object)
@@ -118,10 +118,15 @@ class Window(QMainWindow):
         options=QFrame(); options.setObjectName('card'); options_layout=QVBoxLayout(options); options_layout.setContentsMargins(20,12,20,16); options_layout.setSpacing(12)
         for title,description,control in [('传输通道','选择兼容通道或 HY2 加速',self.channel),('HY2 性能','仅用于 HY2 加速通道',self.performance),('分流规则','系统代理模式下生效',self.route)]:
             row=QHBoxLayout(); text=QVBoxLayout(); text.addWidget(label(title)); text.addWidget(label(description,'muted')); row.addLayout(text,1); control.setMinimumWidth(240); row.addWidget(control); options_layout.addLayout(row)
-        options_layout.addWidget(self.tun); options_layout.addWidget(label('TUN 接管 IPv4/IPv6；启用时使用全局规则，并保留服务器直达路由。','muted')); layout.addWidget(options)
+        options_layout.addWidget(self.tun); options_layout.addWidget(label('TUN 接管 IPv4/IPv6；启用时使用全局规则，并保留服务器直达路由。','muted'))
+        self.skip_connection_check=QCheckBox('跳过连接可用性检测（不因检测超时中断）')
+        self.skip_connection_check.setChecked(self.settings.get('skipConnectionCheck',False) is True)
+        self.skip_connection_check.toggled.connect(self.store)
+        options_layout.addWidget(self.skip_connection_check)
+        options_layout.addWidget(label('默认关闭；开启后跳过连接前及 TUN 就绪后的网络探测，显示“已启动 · 未验证链路”。节点获取、证书校验、本地核心/TUN 启动和配额续租仍正常检查。修改后下次连接生效。','muted')); layout.addWidget(options)
         self.online=label('在线设备：待获取'); self.public_quota=label('服务端流量：待获取'); self.usage=label('当前用量：待连接')
         card(layout,label('连接概览','section'),self.online,self.public_quota,self.usage)
-        self.controls=[self.channel,self.performance,self.route,self.tun]
+        self.controls=[self.channel,self.performance,self.route,self.tun,self.skip_connection_check]
     def build_speed(self):
         self.size=QSpinBox(); self.size.setRange(1,2048); self.size.setValue(self.settings.get('testMiB',32)); self.size.setSuffix(' MiB')
         self.speed_result=label('尚未测速','hero'); self.progress=QProgressBar(); self.progress.setRange(0,1000); self.progress.setValue(0)
@@ -167,7 +172,7 @@ class Window(QMainWindow):
         self.notice.setText(self.remote_ui['notice'] if self.remote_enabled.isChecked() else ''); self.notice.setVisible(bool(self.notice.text()))
         self.store()
     def store(self):
-        self.settings.update(background=self.background.isChecked(),remoteEnabled=self.remote_enabled.isChecked(),remoteUI=self.remote_ui,compact=self.compact.isChecked(),material=self.material.isChecked(),theme=self.theme.currentIndex(),channel=self.channel.currentIndex(),performance=self.performance.currentIndex(),route=self.route.currentIndex(),tun=self.tun.isChecked(),browserDirect=self.browser_direct.isChecked(),testMiB=self.size.value(),chatPath=self.chat_path.text())
+        self.settings.update(background=self.background.isChecked(),remoteEnabled=self.remote_enabled.isChecked(),remoteUI=self.remote_ui,compact=self.compact.isChecked(),material=self.material.isChecked(),theme=self.theme.currentIndex(),channel=self.channel.currentIndex(),performance=self.performance.currentIndex(),route=self.route.currentIndex(),tun=self.tun.isChecked(),browserDirect=self.browser_direct.isChecked(),skipConnectionCheck=self.skip_connection_check.isChecked(),testMiB=self.size.value(),chatPath=self.chat_path.text())
         client.save(client.STATE/'settings.json',self.settings)
     def navigate(self,index):
         self.stack.setCurrentIndex(index)
@@ -196,7 +201,7 @@ class Window(QMainWindow):
         self.store(); self.busy=True
         for control in self.controls: control.setEnabled(False)
         self.account_card.setEnabled(False); self.connect_button.setText('取消连接')
-        self.conn.start(['compat','hy2','auto'][self.channel.currentIndex()],self.performance.currentIndex()==0,self.route.currentIndex()==0,self.tun.isChecked(),self.browser_direct.isChecked())
+        self.conn.start(['compat','hy2','auto'][self.channel.currentIndex()],self.performance.currentIndex()==0,self.route.currentIndex()==0,self.tun.isChecked(),self.browser_direct.isChecked(),self.skip_connection_check.isChecked())
     def restore_browser_proxy(self):
         self.conn.restore_browser_proxy();self.browser_direct.setChecked(False);self.browser_status.setText('已恢复全部代理；直连连接将关闭并重新建立')
     def on_event(self,event,value):
@@ -206,7 +211,7 @@ class Window(QMainWindow):
         if event=='update_failed': self.update_apply.setEnabled(True); self.update_status.setText('下载或校验失败，当前程序未改变')
         if event in ('state','warning','error'): self.message.setText(str(value))
         if event=='connected':
-            self.started=time.monotonic(); self.status.setText('已连接'); self.message.setText(str(value)); self.connect_button.setText('断开连接')
+            self.started=time.monotonic(); self.status.setText('已启动 · 未验证链路' if getattr(self.conn,'skip_connection_check',False) else '已连接'); self.message.setText(str(value)); self.connect_button.setText('断开连接')
         elif event=='quota': self.usage.setText(self.format_quota(value))
         elif event=='stopped':
             self.busy=False; self.started=None; self.status.setText('未连接'); self.connect_button.setText('连接'); self.session.setText('00:00:00')

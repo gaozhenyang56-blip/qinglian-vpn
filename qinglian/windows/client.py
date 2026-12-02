@@ -127,8 +127,10 @@ def switch_browser_proxy(proxy):
     except Exception:raise StartupError('S-PROXY-WRITE') from None
 
 class Connection(common.Connection):
-    def start(self,mode='compat',performance=True,rule=True,tun=False,browser_direct=False):
+    def start(self,mode='compat',performance=True,rule=True,tun=False,browser_direct=False,skip_connection_check=False):
         if mode not in ('compat','hy2','auto'): raise ValueError('不支持的连接模式')
+        if self.thread and self.thread.is_alive(): raise RuntimeError('请等待当前连接操作完成')
+        self.skip_connection_check=skip_connection_check is True
         self.mode=mode; self.tun_requested=tun; self.api.tun_required=tun
         self.browser_direct=bool(tun and browser_direct);self.browser_session=None
         if self.browser_direct and not getattr(self,'browser_pac',None):
@@ -136,6 +138,12 @@ class Connection(common.Connection):
             self.browser_pac=BrowserPAC()
         self.proxy=platform.ProxySettings()
         super().start(mode!='compat',performance,False if tun else rule,False)
+    def verify_connection(self,accelerated):
+        if self.cancel.is_set(): raise common.ProbeCancelled('已取消连接')
+        if getattr(self,'skip_connection_check',False):
+            self.notify('state','已跳过连通性检测，正在完成本地连接…')
+            return
+        super().verify_connection(accelerated)
     def run(self,accelerated,performance,rule,tun):
         notify=self.notify; self.api.hold_session=True
         try:
@@ -152,11 +160,12 @@ class Connection(common.Connection):
                                 helper=startup_tun(TunSession(server=urllib.parse.urlsplit(self.api.config['url']).hostname,browser_direct=getattr(self,'browser_direct',False),browser_pac=getattr(self,'browser_pac',None),on_status=lambda v:notify('browser',v)),self.cancel); self.browser_session=helper; self.procs.append(helper)
                                 if getattr(self,'browser_direct',False):switch_browser_proxy(self.proxy)
                                 elif getattr(helper,'browser_direct',False):helper.disable_browser()
-                                try:self.api.verify_proxy(self.cancel,cold_hy2=choice)
+                                try:self.verify_connection(choice)
                                 except Exception as error:
                                     raise PostTunProbe(error) from None
                                 if self.cancel.is_set(): raise common.ProbeCancelled('已取消连接')
                                 self.connected=True; value=value.split(' · ')[0]+' · TUN 全局'
+                            if getattr(self,'skip_connection_check',False): value+=' · 未验证链路'
                             reached[0]=True
                         notify(event,value)
                 self.notify=capture

@@ -69,6 +69,7 @@ def run(screenshot):
         assert window.channel.currentIndex()==0 and not window.consent.isChecked()
         for index in range(6):
             window.nav.setCurrentRow(index); application.processEvents(); assert window.stack.currentIndex()==index
+        assert not window.skip_connection_check.isChecked()
         assert not window.browser_direct.isChecked() and not window.browser_direct.isEnabled()
         window.tun.setChecked(True); assert not window.route.isEnabled() and window.browser_direct.isEnabled()
         window.browser_direct.setChecked(True)
@@ -89,6 +90,15 @@ def run(screenshot):
             with patch.object(window.conn,'disconnect') as stop:
                 window.close(); application.processEvents(); assert not window.isVisible(); stop.assert_not_called(); assert window.busy
             window.busy=False; window.show()
+        window.skip_connection_check.setChecked(True)
+        assert app.client.read(Path(directory)/'settings.json')['skipConnectionCheck'] is True
+        with patch.object(app.QMessageBox,'question',return_value=app.QMessageBox.Yes),patch.object(window.conn,'start') as start:
+            window.toggle();assert start.call_args.args[-1] is True and not window.skip_connection_check.isEnabled()
+            window.conn.skip_connection_check=True
+            window.on_event('connected','VMess · 未验证链路');assert '未验证链路' in window.status.text()
+            window.on_event('stopped',None);assert window.skip_connection_check.isEnabled() and window.skip_connection_check.isChecked()
+        window.skip_connection_check.setChecked(False);window.conn.skip_connection_check=False
+        assert app.client.read(Path(directory)/'settings.json')['skipConnectionCheck'] is False
         window.auth('login'); assert '同意' in window.message.text()
         remote={'schema':1,'revision':2,'ui':{'accent':'teal','density':'compact','notice':'fixture notice','material':False},'package':{'version':'1.0.0-preview'+str(app.updater.version_number(app.VERSION)+1),'sha256':'a'*64,'size':100}}
         with patch.object(window.conn,'start') as start,patch.object(window.conn,'disconnect') as stop:
