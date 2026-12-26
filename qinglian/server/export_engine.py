@@ -2,9 +2,23 @@
 """Isolated export workers. Existing App/Xray/HY2 services are never reconfigured."""
 import hashlib,hmac,ipaddress,json,os,re,signal,socket,sqlite3,subprocess,threading,time,urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 class EngineUnhealthy(RuntimeError):pass
+
+def native_domain_target(line):
+ """Extract only a destination; never pass HTTP URL credentials/paths to storage."""
+ match=re.search(r'accepted ([^\s]+)',line)
+ if match:
+  target=match[1]
+  if target.startswith(('tcp:','udp:')):return target[4:]
+  if target.startswith(('http://','https://','//')):
+   try:return urlsplit(target).hostname
+   except ValueError:return None
+  return target
+ match=re.search(r'sniffed domain: ([^\s]+)',line)
+ return match[1] if match else None
 
 def failure_code(error):
  text=str(error).lower()[:512]
@@ -168,8 +182,8 @@ class ExportEngine:
   try:
    with open(path,'r',encoding='utf-8',errors='replace') as stream:
     for line in stream:
-     match=re.search(r'accepted (?:tcp|udp):([^\s]+)',line) or re.search(r'sniffed domain: ([^\s]+)',line)
-     if match:self.record(ident,match[1])
+     target=native_domain_target(line)
+     if target:self.record(ident,target)
   except OSError:pass
  def read_hy(self,ident,stream):
   try:

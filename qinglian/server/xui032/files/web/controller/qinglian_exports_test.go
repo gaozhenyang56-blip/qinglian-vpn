@@ -148,7 +148,7 @@ func TestQExportAllFiveProfilesAndFixtureOutput(t *testing.T) {
 		a.cfg.TLS.PrivateKey = filepath.Join(dir, "tls-server-key.pem")
 	}
 	out := os.Getenv("QINGLIAN_EXPORT_FIXTURE_OUTPUT")
-	for i, p := range []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2"} {
+	for i, p := range []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http"} {
 		value, err := a.exportProfile(p, 22500+i, strings.Repeat(fmt.Sprintf("%x", i+1), 32))
 		if err != nil {
 			t.Fatal(err)
@@ -259,7 +259,7 @@ func TestQRemarkIsImmutableOnRetryAndShareNamesRoundTrip(t *testing.T) {
 	if node["ps"] != "我的节点 #1" || profile["remark"] != "我的节点 #1" {
 		t.Fatal("name lost")
 	}
-	for _, p := range []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2"} {
+	for _, p := range []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http"} {
 		value, e := a.exportProfile(p, 22500, strings.Repeat("a", 32), "我的节点 #1")
 		if e != nil || value["remark"] != "我的节点 #1" || value["node"].(map[string]interface{})["ps"] != "我的节点 #1" {
 			t.Fatal("share name lost", p)

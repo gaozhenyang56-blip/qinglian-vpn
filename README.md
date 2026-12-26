@@ -8,7 +8,7 @@ Android、Ubuntu、Windows、iOS 四端客户端和统一轻连面板，GPL-3.0 
 - Ubuntu：完整 GTK GUI、简约布局、系统代理/TUN、ChatGPT 进程代理辅助。
 - Windows：Windows 11 风格 Qt GUI、后台托盘、系统代理/TUN、安装版与免安装版、界面和程序更新。
 - iOS：iOS 17+ 原生 SwiftUI、Packet Tunnel、兼容/HY2 保守、规则/全局、账号/访客与服务器导入；IPA 需要具备 VPN 扩展权限的证书和两份匹配描述文件重签。[iOS 工程](qinglian/ios/README.md) · [证书签名教程](qinglian/ios/SIGNING.md)。
-- 面板：固定版本 x-ui 覆盖层，统一管理 VMess/VLESS/Trojan/Shadowsocks/HY2、账号、额度、在线设备、连接测试和服务器配置导出。
+- 面板：固定版本 x-ui 覆盖层，统一管理 VMess/VLESS/Trojan/Shadowsocks/HY2、账号、额度、在线设备、连接测试和服务器配置导出；可在面板生成带认证的 SOCKS5 / HTTP 及其他独立节点。[使用说明](qinglian/server/FORWARD_PROXIES.md)。
 
 **[完整自托管、服务器切换及三端内置脚本文档](qinglian/selfhost/README.md)**
 

@@ -365,6 +365,8 @@ func NewQinglianController(g *gin.RouterGroup) *QinglianController {
 	panel.POST("/qinglian/api-users", a.addAPIUser)
 	panel.POST("/qinglian/api-users/:id/revoke", a.revokeAPIUser)
 	panel.GET("/qinglian/exports", a.exports)
+	panel.POST("/qinglian/exports", a.createExport)
+	panel.GET("/qinglian/exports/:id/profile", a.panelExportProfile)
 	panel.GET("/qinglian/history", a.domainHistory)
 	panel.POST("/qinglian/exports/:id/revoke", a.revokeExport)
 	return a

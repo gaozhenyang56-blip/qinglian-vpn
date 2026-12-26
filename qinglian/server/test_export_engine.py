@@ -24,7 +24,7 @@ class NativeExports(unittest.TestCase):
    server=http.server.ThreadingHTTPServer(('127.0.0.1',control),Handler);server.engine=engine;server.daemon_threads=True;threading.Thread(target=server.serve_forever,daemon=True).start()
    origin=http.server.ThreadingHTTPServer(('127.0.0.1',0),Origin);threading.Thread(target=origin.serve_forever,daemon=True).start()
    try:
-    for protocol in ('vmess','vless','trojan','shadowsocks','hysteria2'):
+    for protocol in ('vmess','vless','trojan','shadowsocks','hysteria2','socks5','http'):
      with self.subTest(protocol=protocol):self.transfer(protocol,root,engine,origin.server_port)
     with self.subTest(protocol="hysteria2-aggressive"):self.transfer("hysteria2",root,engine,origin.server_port,True)
    finally:engine.close();server.shutdown();server.server_close();origin.shutdown();origin.server_close()
@@ -39,7 +39,7 @@ class NativeExports(unittest.TestCase):
   if experimental:
    cfg['congestion']={'type':'bbr','bbrProfile':'aggressive'};cfg['quic'].update({'initStreamReceiveWindow':8388608,'maxStreamReceiveWindow':33554432,'initConnReceiveWindow':16777216,'maxConnReceiveWindow':67108864});server_config=json.loads(engine.children[ident]['path'].read_text());self.assertEqual(server_config['congestion']['bbrProfile'],'aggressive');self.assertEqual(server_config['quic']['maxConnReceiveWindow'],67108864);self.assertTrue(server_config['ignoreClientBandwidth']);self.assertNotIn('bandwidth',server_config)
   elif hy:self.assertEqual(json.loads(engine.children[ident]['path'].read_text())['congestion']['bbrProfile'],'conservative')
-  if not hy and os.environ.get('QINGLIAN_NODECONFIG_CP'):
+  if not hy and protocol not in ('socks5','http') and os.environ.get('QINGLIAN_NODECONFIG_CP'):
    node=copy.deepcopy(p['node']);node['port']=port
    converted=subprocess.run([os.environ.get('QINGLIAN_JAVA','java'),'-cp',os.environ['QINGLIAN_NODECONFIG_CP'],'NodeConfigCli'],input=json.dumps(node).encode(),capture_output=True,check=True)
    cfg=json.loads(converted.stdout);cfg['inbounds'][1]['port']=engine.free_port()

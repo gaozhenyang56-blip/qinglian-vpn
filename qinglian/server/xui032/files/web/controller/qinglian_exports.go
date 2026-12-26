@@ -57,7 +57,7 @@ func (a *QinglianController) exportQuotaValue(id string) (gin.H, error) {
 	if err == nil {
 		err = a.store.db.QueryRow(`SELECT COALESCE(SUM(up),0),COALESCE(SUM(down),0) FROM exports WHERE user_id=?`, id).Scan(&up, &down)
 	}
-	return gin.H{"cumulativeUploadBytes": up, "cumulativeDownloadBytes": down, "cumulativeTotalBytes": up + down, "weeklyBytes": qWeeklyBytes, "allocatedBytes": used, "remainingBytes": qWeeklyBytes - used, "weekStartsAt": start, "resetsAt": start + qWeekSeconds, "nodeValiditySeconds": qWeekSeconds, "protocols": []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2"}, "maxActivePerUser": 8, "maxActiveTotal": 16}, err
+	return gin.H{"cumulativeUploadBytes": up, "cumulativeDownloadBytes": down, "cumulativeTotalBytes": up + down, "weeklyBytes": qWeeklyBytes, "allocatedBytes": used, "remainingBytes": qWeeklyBytes - used, "weekStartsAt": start, "resetsAt": start + qWeekSeconds, "nodeValiditySeconds": qWeekSeconds, "protocols": []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http"}, "maxActivePerUser": 8, "maxActiveTotal": 16}, err
 }
 func (a *QinglianController) exportQuota(c *gin.Context) {
 	value, err := a.exportQuotaValue(c.GetString("exportUser"))
@@ -230,7 +230,14 @@ func (a *QinglianController) revokeExport(c *gin.Context) {
 	c.JSON(200, gin.H{"revoked": true, "quotaRefunded": false})
 }
 func (a *QinglianController) createExport(c *gin.Context) {
+	user := c.GetString("exportUser")
+	// The panel can allocate for an existing consenting user, using the same
+	// reservation path and weekly budget as the App. Never accept App impersonation.
+	if user == "" && !a.panelProxyAuth(c, true) {
+		return
+	}
 	var in struct {
+		UserID    string `json:"userId"`
 		RequestID string `json:"requestId"`
 		Protocol  string `json:"protocol"`
 		SizeMiB   int64  `json:"sizeMiB"`
@@ -242,7 +249,7 @@ func (a *QinglianController) createExport(c *gin.Context) {
 		return
 	}
 	switch in.Protocol {
-	case "vmess", "vless", "trojan", "shadowsocks", "hysteria2":
+	case "vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http":
 	default:
 		c.Status(400)
 		return
@@ -252,9 +259,27 @@ func (a *QinglianController) createExport(c *gin.Context) {
 		c.Status(400)
 		return
 	}
-	user := c.GetString("exportUser")
+	if user == "" {
+		user = in.UserID
+	} else if in.UserID != "" && in.UserID != user {
+		c.Status(403)
+		return
+	}
 	a.store.mu.Lock()
 	defer a.store.mu.Unlock()
+	var enabled, consent bool
+	if err := a.store.db.QueryRow(`SELECT enabled,history_consent FROM api_users WHERE id=? AND id NOT IN (SELECT user_id FROM guest_sessions)`, user).Scan(&enabled, &consent); err != nil {
+		if err == sql.ErrNoRows {
+			c.Status(404)
+		} else {
+			c.Status(503)
+		}
+		return
+	}
+	if !enabled || !consent {
+		c.JSON(403, gin.H{"error": "enabled account with prior history consent required"})
+		return
+	}
 	var old, oldProtocol string
 	var oldTotal int64
 	var oldData []byte
@@ -356,6 +381,11 @@ func (a *QinglianController) createExport(c *gin.Context) {
 	c.JSON(202, gin.H{"id": id, "status": "pending", "expiresAt": now + qWeekSeconds})
 }
 func (a *QinglianController) exportProfile(protocol string, port int, id string, remarks ...string) (map[string]interface{}, error) {
+	switch protocol {
+	case "vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http":
+	default:
+		return nil, fmt.Errorf("unsupported export protocol")
+	}
 	secret := qRandom(32)
 	uuid := fmt.Sprintf("%s-%s-4%s-a%s-%s", secret[:8], secret[8:12], secret[13:16], secret[17:20], secret[20:32])
 	host := a.cfg.ServerAddress
@@ -363,9 +393,14 @@ func (a *QinglianController) exportProfile(protocol string, port int, id string,
 	if len(remarks) > 0 && remarks[0] != "" {
 		label = remarks[0]
 	}
-	ca, err := os.ReadFile(filepath.Join(filepath.Dir(a.cfg.TLS.Certificate), "ca.pem"))
-	if err != nil {
-		return nil, err
+	plainProxy := protocol == "socks5" || protocol == "http"
+	var ca []byte
+	if !plainProxy {
+		var err error
+		ca, err = os.ReadFile(filepath.Join(filepath.Dir(a.cfg.TLS.Certificate), "ca.pem"))
+		if err != nil {
+			return nil, err
+		}
 	}
 	node := map[string]interface{}{"protocol": protocol, "add": host, "port": port, "net": "tcp", "type": "none", "tls": "tls", "sni": host, "caPem": string(ca), "ps": label}
 	settings := map[string]interface{}{}
@@ -373,7 +408,19 @@ func (a *QinglianController) exportProfile(protocol string, port int, id string,
 	link := ""
 	authority := net.JoinHostPort(host, strconv.Itoa(port))
 	query := url.Values{"security": {"tls"}, "type": {"tcp"}, "sni": {host}}
-	if protocol == "vmess" || protocol == "vless" {
+	if plainProxy {
+		username := "ql-" + id[:12]
+		node["username"], node["password"], node["tls"] = username, secret, "none"
+		settings["accounts"] = []interface{}{map[string]interface{}{"user": username, "pass": secret}}
+		if protocol == "socks5" {
+			settings["auth"], settings["udp"] = "password", false
+		} else {
+			settings["allowTransparent"] = false
+		}
+		stream = map[string]interface{}{"network": "tcp", "security": "none"}
+		u := url.URL{Scheme: protocol, Host: authority, User: url.UserPassword(username, secret), Fragment: label}
+		link = u.String()
+	} else if protocol == "vmess" || protocol == "vless" {
 		node["id"] = uuid
 		node["aid"] = 0
 		settings["clients"] = []interface{}{map[string]interface{}{"id": uuid, "alterId": 0}}
@@ -418,6 +465,9 @@ func (a *QinglianController) exportProfile(protocol string, port int, id string,
 			}
 			server["users"] = []interface{}{user}
 			clientSettings["vnext"] = []interface{}{server}
+		} else if plainProxy {
+			server["users"] = []interface{}{map[string]interface{}{"user": node["username"], "pass": secret}}
+			clientSettings["servers"] = []interface{}{server}
 		} else {
 			server["password"] = secret
 			if protocol == "shadowsocks" {
@@ -426,12 +476,25 @@ func (a *QinglianController) exportProfile(protocol string, port int, id string,
 			clientSettings["servers"] = []interface{}{server}
 		}
 		clientStream := map[string]interface{}{"network": "tcp", "security": "none"}
-		if protocol != "shadowsocks" {
+		if protocol != "shadowsocks" && !plainProxy {
 			clientStream["security"] = "tls"
 			clientStream["tlsSettings"] = map[string]interface{}{"serverName": host, "allowInsecure": false, "certificates": []interface{}{map[string]interface{}{"usage": "verify", "certificate": strings.Split(strings.TrimSpace(string(ca)), "\n")}}}
 		}
-		clientConfig = map[string]interface{}{"log": map[string]interface{}{"loglevel": "none"}, "inbounds": []interface{}{map[string]interface{}{"listen": "127.0.0.1", "port": 1080, "protocol": "socks", "settings": map[string]interface{}{"udp": true}}}, "outbounds": []interface{}{map[string]interface{}{"protocol": protocol, "settings": clientSettings, "streamSettings": clientStream}}}
+		outProtocol := protocol
+		if outProtocol == "socks5" {
+			outProtocol = "socks"
+		}
+		clientConfig = map[string]interface{}{"log": map[string]interface{}{"loglevel": "none"}, "inbounds": []interface{}{map[string]interface{}{"listen": "127.0.0.1", "port": 1080, "protocol": "socks", "settings": map[string]interface{}{"udp": true}}}, "outbounds": []interface{}{map[string]interface{}{"protocol": outProtocol, "settings": clientSettings, "streamSettings": clientStream}}}
 	}
-	inbound := map[string]interface{}{"tag": "export-" + id, "listen": "0.0.0.0", "port": port, "protocol": protocol, "settings": settings, "streamSettings": stream}
-	return map[string]interface{}{"node": node, "uri": link, "remark": label, "caPem": string(ca), "inbound": inbound, "clientConfig": clientConfig, "tlsNotice": "Import the supplied CA into the client; certificate verification must stay enabled."}, nil
+	inProtocol := protocol
+	if inProtocol == "socks5" {
+		inProtocol = "socks"
+	}
+	inbound := map[string]interface{}{"tag": "export-" + id, "listen": "0.0.0.0", "port": port, "protocol": inProtocol, "settings": settings, "streamSettings": stream}
+	profile := map[string]interface{}{"node": node, "uri": link, "remark": label, "caPem": string(ca), "inbound": inbound, "clientConfig": clientConfig, "tlsNotice": "Import the supplied CA into the client; certificate verification must stay enabled."}
+	if plainProxy {
+		profile["proxy"] = map[string]interface{}{"type": protocol, "host": host, "port": port, "username": node["username"], "password": secret, "tls": false, "udp": false}
+		profile["tlsNotice"] = "SOCKS5/HTTP do not encrypt credentials or traffic; use a trusted network or an existing secure tunnel. Authentication is mandatory."
+	}
+	return profile, nil
 }
