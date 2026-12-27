@@ -42,6 +42,8 @@ func qExportSchema(db *sql.DB) error {
 	for _, s := range []string{
 		`CREATE TABLE IF NOT EXISTS api_users(id TEXT PRIMARY KEY,name TEXT NOT NULL,token_hash TEXT UNIQUE NOT NULL,device TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS exports(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,request_id TEXT NOT NULL,protocol TEXT NOT NULL,port INTEGER NOT NULL,total INTEGER NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,up INTEGER NOT NULL DEFAULT 0,down INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,data BLOB NOT NULL,UNIQUE(user_id,request_id))`,
+		`CREATE TABLE IF NOT EXISTS api_export_limits(user_id TEXT PRIMARY KEY,weekly_bytes INTEGER NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS api_export_limit_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT NOT NULL,old_bytes INTEGER NOT NULL,new_bytes INTEGER NOT NULL,owner_id INTEGER NOT NULL,changed INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS exports_user_created ON exports(user_id,created)`} {
 		if _, err := db.Exec(s); err != nil {
 			return err
@@ -50,14 +52,22 @@ func qExportSchema(db *sql.DB) error {
 	return qAccountSchema(db)
 }
 func (a *QinglianController) exportQuotaValue(id string) (gin.H, error) {
+	limit, err := a.exportWeeklyLimit(id)
+	if err != nil {
+		return nil, err
+	}
 	start := qWeek(time.Now())
 	var used int64
-	err := a.store.db.QueryRow(`SELECT COALESCE(SUM(total),0) FROM exports WHERE user_id=? AND kind='export' AND created>=?`, id, start).Scan(&used)
+	err = a.store.db.QueryRow(`SELECT COALESCE(SUM(total),0) FROM exports WHERE user_id=? AND kind='export' AND created>=?`, id, start).Scan(&used)
 	var up, down int64
 	if err == nil {
 		err = a.store.db.QueryRow(`SELECT COALESCE(SUM(up),0),COALESCE(SUM(down),0) FROM exports WHERE user_id=?`, id).Scan(&up, &down)
 	}
-	return gin.H{"cumulativeUploadBytes": up, "cumulativeDownloadBytes": down, "cumulativeTotalBytes": up + down, "weeklyBytes": qWeeklyBytes, "allocatedBytes": used, "remainingBytes": qWeeklyBytes - used, "weekStartsAt": start, "resetsAt": start + qWeekSeconds, "nodeValiditySeconds": qWeekSeconds, "protocols": []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http"}, "maxActivePerUser": 8, "maxActiveTotal": 16}, err
+	remaining := limit - used
+	if remaining < 0 {
+		remaining = 0
+	}
+	return gin.H{"cumulativeUploadBytes": up, "cumulativeDownloadBytes": down, "cumulativeTotalBytes": up + down, "weeklyBytes": limit, "allocatedBytes": used, "remainingBytes": remaining, "weekStartsAt": start, "resetsAt": start + qWeekSeconds, "nodeValiditySeconds": qWeekSeconds, "protocols": []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria2", "socks5", "http"}, "maxActivePerUser": 8, "maxActiveTotal": 16}, err
 }
 func (a *QinglianController) exportQuota(c *gin.Context) {
 	value, err := a.exportQuotaValue(c.GetString("exportUser"))
@@ -310,7 +320,12 @@ func (a *QinglianController) createExport(c *gin.Context) {
 		c.Status(503)
 		return
 	}
-	if in.SizeMiB*1048576 > qWeeklyBytes-spent {
+	limit, limitErr := a.exportWeeklyLimit(user)
+	if limitErr != nil {
+		c.Status(503)
+		return
+	}
+	if in.SizeMiB*1048576 > limit-spent {
 		c.JSON(409, gin.H{"error": "weekly export allocation exhausted"})
 		return
 	}

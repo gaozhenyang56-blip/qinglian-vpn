@@ -19,7 +19,7 @@ text=replace_once(text,'\t\ts.httpServer.Serve(listener)\n\t}()','\t\ts.httpServ
 text=replace_once(text,'\treturn common.Combine(err1, err2)','\tif s.qinglian != nil { s.qinglian.Close() }\n\treturn common.Combine(err1, err2)')
 sider=source/'web/html/xui/common_sider.html';menu=sider.read_text();needle='<a-menu-item key="{{ .base_path }}xui/setting">'
 if menu.count(needle)!=1:raise SystemExit('Unexpected menu layout')
-menu=menu.replace(needle,'<a-menu-item key="{{ .base_path }}xui/qinglian"><a-icon type="laptop"></a-icon><span>轻连 App</span></a-menu-item>\n<a-menu-item key="{{ .base_path }}xui/qinglian/ssh"><a-icon type="code"></a-icon><span>SSH 终端</span></a-menu-item>\n'+needle)
+menu=menu.replace(needle,'<a-menu-item key="{{ .base_path }}xui/qinglian"><a-icon type="laptop"></a-icon><span>轻连 App</span></a-menu-item>\n<a-menu-item key="{{ .base_path }}xui/qinglian/manage/proxies"><a-icon type="swap"></a-icon><span>生成代理</span></a-menu-item>\n<a-menu-item key="{{ .base_path }}xui/qinglian/ssh"><a-icon type="code"></a-icon><span>SSH 终端</span></a-menu-item>\n'+needle)
 inbounds=source/'web/html/xui/inbounds.html';inbound_text=inbounds.read_text()
 inbound_text=replace_once(inbound_text,'<a-button type="primary" icon="plus" @click="openAddInbound"></a-button>','<a-button type="primary" icon="plus" @click="openAddInbound"></a-button>\n<a-button href="{{.base_path}}xui/qinglian/clash?auto=1" icon="export" style="margin-left:8px">Clash 订阅</a-button>')
 inbound_text=replace_once(inbound_text,'<a-menu-item key="edit">','<a-menu-item key="clash"><a :href="\'{{.base_path}}xui/qinglian/clash?auto=1&amp;inbound=\'+dbInbound.id">Clash 订阅</a></a-menu-item>\n<a-menu-item key="edit">')

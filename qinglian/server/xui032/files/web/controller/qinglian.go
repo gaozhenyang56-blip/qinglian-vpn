@@ -322,7 +322,7 @@ func NewQinglianController(g *gin.RouterGroup) *QinglianController {
 	panel.GET("/qinglian/ssh/ws", a.sshSocket)
 	panel.GET("/qinglian/manage/:section", a.checkLogin, func(c *gin.Context) {
 		switch c.Param("section") {
-		case "accounts", "nodes", "history", "updates", "devices", "diagnostics":
+		case "accounts", "nodes", "proxies", "history", "updates", "devices", "diagnostics":
 			html(c, "qinglian.html", "轻连管理", nil)
 		default:
 			c.Status(404)
@@ -363,6 +363,7 @@ func NewQinglianController(g *gin.RouterGroup) *QinglianController {
 	exports.POST("/nodes/:id/revoke", a.revokeExport)
 	panel.GET("/qinglian/api-users", a.apiUsers)
 	panel.POST("/qinglian/api-users", a.addAPIUser)
+	panel.POST("/qinglian/api-users/:id/export-quota", a.setExportWeeklyLimit)
 	panel.POST("/qinglian/api-users/:id/revoke", a.revokeAPIUser)
 	panel.GET("/qinglian/exports", a.exports)
 	panel.POST("/qinglian/exports", a.createExport)
